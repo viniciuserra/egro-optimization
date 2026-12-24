@@ -14,6 +14,8 @@ The method is described in the paper:
 > V. S. Vianna and T. H. Machado. *Echo-Guided Rescue Optimization: a gradient-guided hybrid metaheuristic for
 > engineering optimization problems*. Manuscript under review.
 
+The link to the paper will be added here after its publication.
+
 ![Two cycles of EGRO-CMA on a function of two variables](examples/figures/echo_two_variables.png)
 
 *Two cycles of EGRO-CMA on a function with four minima (dark regions). Left: the descent stops in a local minimum, and
@@ -153,7 +155,7 @@ another population search.
 The parameters are given by name in the same call. `egro.defaults("EGRO-CMA")` returns the default values.
 The default values were selected with [irace](https://doi.org/10.1016/j.orp.2016.09.002) on the 24 functions of the BBOB
 suite, which are not used in the comparison of the paper. The exceptions are the coefficients `w`, `c1`, and `c2` of
-EGRO-PSO, which are those of Clerc and Kennedy.
+EGRO-PSO, taken from Clerc and Kennedy.
 
 | Parameter | EGRO-CMA | EGRO-PSO | Meaning |
 |---|---|---|---|
@@ -205,8 +207,8 @@ them.
 - Finite differences cost $d + 1$ evaluations per gradient in $d$ variables. In problems with many variables, a gradient
   given by the user saves most of the evaluations of the descents.
 - The search is random. A result should be reported as a statistic of several runs with different seeds.
-- The same seed repeats a run on the same computer with the same versions of the packages. Other versions can change the
-  last digits of a calculation, and the run then follows another path.
+- The same seed repeats a run with the same versions of the packages and a similar processor. In other conditions, the
+  last digits of a calculation can change, and the run then follows another path.
 
 ## Tests
 
@@ -218,14 +220,15 @@ pytest -m "not slow"   # skips the tests that take several seconds each
 
 ## Citation
 
-If you use this library, please cite the paper:
+The paper is under review, and its reference will be added here after the publication. Until then, please cite the
+library:
 
 ```bibtex
-@unpublished{vianna2026egro,
-  title  = {Echo-Guided Rescue Optimization: a gradient-guided hybrid metaheuristic for engineering optimization problems},
-  author = {Vianna, Vinicius S. and Machado, Tiago H.},
-  year   = {2026},
-  note   = {Manuscript under review}
+@misc{vianna2026egrocode,
+  title        = {{EGRO}: Echo-Guided Rescue Optimization, version 1.0.0},
+  author       = {Vianna, Vinicius S. and Machado, Tiago H.},
+  year         = {2026},
+  howpublished = {\url{https://github.com/viniciuserra/egro-optimization}}
 }
 ```
 

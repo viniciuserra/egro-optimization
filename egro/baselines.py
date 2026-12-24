@@ -7,8 +7,8 @@ They allow the comparison to be repeated on the problem of the user::
     result = baselines.minimize(cost, bounds, method="L-SHADE", seed=0)
 
 ``baselines.METHODS`` lists the names. CMA-ES comes from the ``cma`` package. The other algorithms
-were written for the paper from the original publications, and their parameters are the ones used
-there.
+were written for the paper from the publications cited in each function. Their parameters have the
+published or default values, except for the choices stated in the same place.
 """
 import time
 from math import gamma, pi, sin, sqrt
@@ -52,13 +52,14 @@ def _cma_es(run, rng, restarts=False):
     run with twice the population starts from another random point until the budget is spent.
     """
     cma = load_cma()
-    population = 4 + int(3 * np.log(run.dim))
+    default = population = 4 + int(3 * np.log(run.dim))
     while run.remaining >= population:
         start = rng.uniform(run.lower, run.upper, run.dim)
         options = cma.CMAOptions()
         options["bounds"] = [[run.lower] * run.dim, [run.upper] * run.dim]
         options["maxfevals"] = run.remaining
-        options["popsize"] = population
+        if population > default:                         # giving the default value would change the stagnation criterion
+            options["popsize"] = population
         options["verbose"] = -9
         options["seed"] = np.nan
         options["randn"] = np.random.RandomState(int(rng.integers(1, 100000))).randn
@@ -72,59 +73,70 @@ def _cma_es(run, rng, restarts=False):
 
 
 # ----------------------------------------------------------------------------------- differential evolution --
-def _l_shade(run, rng, memory=6, n_min=4):
-    """L-SHADE of Tanabe and Fukunaga (2014)."""
+def _l_shade(run, rng, memory=6, n_min=4, archive_rate=2.6, p_best=0.11):
+    """L-SHADE of Tanabe and Fukunaga (2014), with the operators and the parameter values of the article."""
     d, lower, upper = run.dim, run.lower, run.upper
-    n_initial = n = min(18 * d, 360)
+    n_initial = n = 18 * d
     memory_f, memory_cr, k = np.full(memory, 0.5), np.full(memory, 0.5), 0
     x = rng.uniform(lower, upper, (n, d))
     fx = np.array([run.evaluate(v) for v in x])
-    archive = []
+    archive = np.empty((0, d))
     while run.remaining > 0:
-        n_next = max(n_min, round((n_min - n_initial) / run.max_evals * run.evals + n_initial))
-        if n_next < n:
-            keep = np.argsort(fx)[:n_next]
-            x, fx, n = x[keep], fx[keep], n_next
-        used_f, used_cr, gains = [], [], []
-        new_x, new_fx = x.copy(), fx.copy()
-        for i in range(n):
-            r = rng.integers(0, memory)
-            scale = -1
-            while scale <= 0 or scale > 1:
-                scale = min(float(rng.standard_cauchy() * 0.1 + memory_f[r]), 1.0)
-            rate = float(np.clip(rng.normal(memory_cr[r], 0.1), 0, 1))
-            best = np.argsort(fx)[:max(2, int(0.11 * n))]
-            p_best = x[rng.choice(best)].copy()
-            r1 = rng.choice([j for j in range(n) if j != i])
-            union = np.vstack([x, archive]) if archive else x
-            r2 = rng.integers(0, len(union))
-            mutant = np.clip(x[i] + scale * (p_best - x[i]) + scale * (x[r1] - union[r2]), lower, upper)
-            forced = rng.integers(0, d)
-            mask = rng.random(d) < rate
-            mask[forced] = True
-            trial = np.where(mask, mutant, x[i])
-            f_trial = run.evaluate(trial)
-            if f_trial <= fx[i]:
-                new_x[i], new_fx[i] = trial, f_trial
-                archive.append(x[i].copy())
-                used_f.append(scale)
-                used_cr.append(rate)
-                gains.append(max(fx[i] - f_trial, 0.0))
-        x, fx = new_x, new_fx
-        if len(archive) > n:
-            rng.shuffle(archive)
-            archive = archive[:n]
-        if used_f:
-            gains = np.array(gains)
-            weights = gains / gains.sum() if gains.sum() > 0 else np.ones(len(gains)) / len(gains)
-            scales, rates = np.array(used_f), np.array(used_cr)
-            memory_f[k] = float((weights * scales ** 2).sum() / max((weights * scales).sum(), 1e-30))
-            memory_cr[k] = float((weights * rates).sum())
+        # control parameters of each trial, sampled around one entry of the memory
+        r = rng.integers(0, memory, n)
+        rate = np.where(memory_cr[r] < 0, 0.0, np.clip(memory_cr[r] + 0.1 * rng.standard_normal(n), 0.0, 1.0))
+        scale = memory_f[r] + 0.1 * rng.standard_cauchy(n)
+        while np.any(scale <= 0):
+            again = scale <= 0
+            scale[again] = memory_f[r[again]] + 0.1 * rng.standard_cauchy(int(again.sum()))
+        scale = np.minimum(scale, 1.0)
+
+        # current-to-pbest/1 with the archive, and binomial crossover
+        i = np.arange(n)
+        best = np.argsort(fx, kind="stable")[rng.integers(0, max(2, round(p_best * n)), n)]
+        r1 = rng.integers(0, n - 1, n)
+        r1 += r1 >= i
+        r2 = rng.integers(0, n + len(archive) - 2, n)
+        r2 += r2 >= np.minimum(i, r1)
+        r2 += r2 >= np.maximum(i, r1)
+        step = scale[:, None]
+        mutant = x + step * (x[best] - x) + step * (x[r1] - np.vstack([x, archive])[r2])
+        mask = rng.random((n, d)) < rate[:, None]
+        mask[i, rng.integers(0, d, n)] = True
+        trial = np.where(mask, mutant, x)
+        trial = np.where(trial < lower, 0.5 * (lower + x), np.where(trial > upper, 0.5 * (upper + x), trial))
+        f_trial = np.array([run.evaluate(v) for v in trial])
+
+        better = f_trial < fx
+        if better.any():
+            gain = fx[better] - f_trial[better]
+            finite = gain[np.isfinite(gain)]
+            weight = np.where(np.isfinite(gain), gain, finite.max() if len(finite) else 1.0)
+            weight = weight / weight.sum()
+            f_used, cr_used = scale[better], rate[better]
+            memory_f[k] = (weight * f_used ** 2).sum() / (weight * f_used).sum()
+            if memory_cr[k] < 0 or cr_used.max() == 0:
+                memory_cr[k] = -1.0                      # terminal value: the entry keeps a rate of zero
+            else:
+                memory_cr[k] = (weight * cr_used ** 2).sum() / (weight * cr_used).sum()
             k = (k + 1) % memory
+            size = int(archive_rate * n)
+            replaced, free = x[better], size - len(archive)
+            archive = np.vstack([archive, replaced[:free]])
+            for parent, j in zip(replaced[free:], rng.integers(0, size, max(len(replaced) - free, 0))):
+                archive[j] = parent
+        equal = f_trial <= fx
+        x[equal], fx[equal] = trial[equal], f_trial[equal]
+
+        planned = max(n_min, round(n_initial + (n_min - n_initial) * run.evals / run.max_evals))
+        if planned < n:
+            keep = np.argsort(fx, kind="stable")[:planned]
+            x, fx, n = x[keep], fx[keep], planned
+            archive = archive[:int(archive_rate * n)]
 
 
 def _differential_evolution(run, rng, scale=0.8, rate=0.9):
-    """DE/rand/1/bin of Storn and Price (1997)."""
+    """DE/rand/1/bin of Storn and Price (1997). The limit of 200 agents is a choice of the paper."""
     d, n = run.dim, min(10 * run.dim, 200)
     x = rng.uniform(run.lower, run.upper, (n, d))
     fx = np.array([run.evaluate(v) for v in x])
@@ -243,7 +255,9 @@ def _exploratory_cuckoo(run, rng, n=10, discarded=0.25, printed=True):
 
     With ``printed`` true, the Levy flight, the Jaya mutation, and the Gaussian perturbation follow
     the equations printed in the article. With ``printed`` false, they follow the works that the
-    article cites for them.
+    article cites for them. Three values are missing from the article: the index of the polynomial
+    mutation and the constants ``k`` and ``eta`` of the refraction. They are one here, so the
+    refraction becomes the opposition ``lower + upper - x``.
     """
     d, lower, upper = run.dim, run.lower, run.upper
     beta = 1.5
@@ -308,7 +322,12 @@ def _exploratory_cuckoo(run, rng, n=10, discarded=0.25, printed=True):
 
 
 def _island_cuckoo(run, rng, islands=12, n=10, discarded=0.25, period=100, migrants=0.2):
-    """Island-based cuckoo search with polynomial mutation (iCSPM) of Abed-alguni (2019)."""
+    """Island-based cuckoo search with polynomial mutation (iCSPM) of Abed-alguni (2019).
+
+    The implementation follows the description of iCSPM in Abed-alguni and Paul (2022),
+    https://doi.org/10.1007/s00500-021-06665-6, with the island parameters used there. The other
+    parameters are those of ECS.
+    """
     d, lower, upper = run.dim, run.lower, run.upper
     x = lower + (upper - lower) * rng.random((islands, n, d))
     fx = np.array([[run.evaluate(v) for v in island] for island in x])

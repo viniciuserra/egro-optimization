@@ -17,7 +17,7 @@ import egro
 from egro import baselines, benchmarks
 from egro._evaluator import Evaluator, parse_bounds
 from egro.echo import Echo
-from egro.groups import mean_pairwise_distance
+from egro.groups import load_cma, mean_pairwise_distance
 
 METHODS = ["EGRO-CMA", "EGRO-PSO"]
 SMALL_GROUPS = dict(n_s=5, n_p=15, T_g=500, T_diag=60, T_inner=300)     # many cycles in a short run
@@ -397,6 +397,27 @@ def test_comparison_algorithms(method):
     assert again.f == result.f
     with pytest.raises(ValueError):
         baselines.minimize(quadratic, [(-5, 5)] * 5, "simulated annealing")
+
+
+def test_cma_es_keeps_the_default_stopping_criteria_of_the_package():
+    """The period of the stagnation criterion changes if the population is given, even with its default value."""
+    cma = load_cma()
+
+    def rippled(x):                                          # the ripple prevents convergence, and the run stagnates
+        return float(np.sum(x ** 2) + 1e-3 * np.sin(1e6 * np.sum(x)))
+
+    rng, dim = np.random.default_rng(0), 10
+    start = rng.uniform(-5, 5, dim)
+    options = cma.CMAOptions()
+    options["bounds"], options["maxfevals"], options["verbose"] = [[-5] * dim, [5] * dim], 50_000, -9
+    options["seed"], options["randn"] = np.nan, np.random.RandomState(int(rng.integers(1, 100000))).randn
+    strategy, evals = cma.CMAEvolutionStrategy(start.tolist(), 3.0, options), 0
+    while not strategy.stop():
+        points = strategy.ask()
+        strategy.tell(points, [rippled(np.clip(x, -5, 5)) for x in points])
+        evals += len(points)
+    assert "tolstagnation" in strategy.stop()
+    assert baselines.minimize(rippled, [(-5, 5)] * dim, "CMA-ES", max_evals=50_000, seed=0).evals == evals
 
 
 # --------------------------------------------------------- code of the experiments --

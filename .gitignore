@@ -8,5 +8,5 @@ env/
 .pytest_cache/
 build/
 dist/
-paper/cec2017_code/
-paper/results/runs/
+experiments/cec2017_code/
+experiments/results/runs/
