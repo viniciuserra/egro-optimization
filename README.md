@@ -221,16 +221,24 @@ pytest -m "not slow"   # skips the tests that take several seconds each
 ## Citation
 
 The paper is under review, and its reference will be added here after the publication. Until then, please cite the
-library:
+archived release of the library:
+
+> V. S. Vianna and T. H. Machado. *EGRO: Echo-Guided Rescue Optimization*, version 1.0.0. Zenodo.
+> [https://doi.org/10.5281/zenodo.25612068](https://doi.org/10.5281/zenodo.25612068).
 
 ```bibtex
 @misc{vianna2026egrocode,
   title        = {{EGRO}: Echo-Guided Rescue Optimization, version 1.0.0},
   author       = {Vianna, Vinicius S. and Machado, Tiago H.},
   year         = {2026},
-  howpublished = {\url{https://github.com/viniciuserra/egro-optimization}}
+  howpublished = {Zenodo},
+  doi          = {10.5281/zenodo.25612068},
+  url          = {https://doi.org/10.5281/zenodo.25612068}
 }
 ```
+
+The DOI [10.5281/zenodo.25612067](https://doi.org/10.5281/zenodo.25612067) refers to all versions and leads to the
+latest one.
 
 ## License and funding
 
