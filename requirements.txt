@@ -1,0 +1,10 @@
+# Library
+numpy>=1.23
+scipy>=1.9
+cma>=3.2
+
+# Examples and tests
+matplotlib>=3.5
+pandas>=1.5
+jupyter
+pytest>=7

@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "EGRO: Echo-Guided Rescue Optimization"
+abstract: >-
+  Python library for the minimization of functions of bounded variables, such as the cost of an
+  engineering design evaluated by a simulation. Gradient descents find landing points, and the
+  path of each descent defines the region that a population search, CMA-ES (EGRO-CMA) or particle
+  swarm (EGRO-PSO), explores next.
+type: software
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/viniciuserra/egro-optimization"
+authors:
+  - family-names: Vianna
+    given-names: "Vinicius S."
+    affiliation: "University of Campinas, Brazil"
+    orcid: "https://orcid.org/0000-0002-1609-6268"
+  - family-names: Machado
+    given-names: "Tiago H."
+    affiliation: "University of Campinas, Brazil"
+    orcid: "https://orcid.org/0000-0002-3005-9252"
+keywords:
+  - optimization
+  - metaheuristic
+  - memetic algorithm
+  - CMA-ES
+  - particle swarm optimization
+  - engineering design
