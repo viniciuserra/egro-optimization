@@ -200,8 +200,39 @@ them.
 | [03_inside_a_run.ipynb](examples/03_inside_a_run.ipynb) | The two cases drawn on a function of two variables, the isolation index, and the work of each stage. |
 | [04_engineering_problems.ipynb](examples/04_engineering_problems.ipynb) | Four classical design problems, and the ten-bar truss of the paper compared with CMA-ES and L-SHADE. |
 
+## Experiments
+
+The folder [`experiments/`](experiments) has the code of the experiments of the paper, written with the functions of this
+library, and the result of every run. EGRO-CMA and EGRO-PSO are compared with six algorithms on the 29 functions of the
+CEC 2017 suite, with 10, 30, and 50 variables, and on five real-world problems. The search is random, so each case is
+repeated: 51 times in the CEC 2017 suite, and 30 times in the real-world problems.
+
+Any run can be repeated, and the statistics can be computed from the stored runs:
+
+```bash
+python experiments/run.py cec2017 --functions 5 21 --dims 10 --runs 0-4     # 80 runs, a few minutes
+python experiments/run.py real-world --problems truss                       # the ten-bar truss
+python experiments/summarize.py                                             # new runs next to the stored ones
+python experiments/tables.py                                                # mean errors, ranks, and tests
+```
+
+The selection of the default parameters is in [`experiments/tuning/`](experiments/tuning).
+
 ## Scope and limitations
 
+The experiments show where the method works and where it does not:
+
+- With finite differences, EGRO-CMA loses part of its advantage over a single run of CMA-ES as the number of variables
+  grows. In the CEC 2017 suite, it had the lower mean error on 26 of the 29 functions with 10 variables, on 23 with 30, and
+  on 19 with 50. The difference is significant with 10 and 30 variables, and not with 50.
+- A single run of CMA-ES stops before the end of the budget. When CMA-ES restarts from random points until the end,
+  EGRO-CMA has no significant advantage in this suite. The version that doubles the population at each restart had the
+  lower mean error on 18, 21, and 20 functions with 10, 30, and 50 variables. It is available as
+  `baselines.minimize(..., method="IPOP-CMA-ES")`, and it is worth a test on the problem of interest.
+- A descent must approach a minimum within `T_g` evaluations. In the two Lennard-Jones clusters it stops long before that,
+  and EGRO-CMA was not better than CMA-ES. A larger `T_g` reduced the difference in the larger cluster.
+- A penalty with a kink stops the descents at the constraints. CMA-ES and L-SHADE found lighter designs than EGRO-CMA in
+  the ten-bar truss.
 - The variables are continuous and need finite bounds, because the region of the echo is a fraction of their width. An
   integer variable can be rounded inside the function.
 - Finite differences cost $d + 1$ evaluations per gradient in $d$ variables. In problems with many variables, a gradient
@@ -221,24 +252,23 @@ pytest -m "not slow"   # skips the tests that take several seconds each
 ## Citation
 
 The paper is under review, and its reference will be added here after the publication. Until then, please cite the
-archived release of the library:
+archived library:
 
-> V. S. Vianna and T. H. Machado. *EGRO: Echo-Guided Rescue Optimization*, version 1.0.0. Zenodo.
-> [https://doi.org/10.5281/zenodo.25612068](https://doi.org/10.5281/zenodo.25612068).
+> V. S. Vianna and T. H. Machado. *EGRO: Echo-Guided Rescue Optimization*. Zenodo, 2026.
+> [https://doi.org/10.5281/zenodo.25612067](https://doi.org/10.5281/zenodo.25612067).
 
 ```bibtex
 @misc{vianna2026egrocode,
-  title        = {{EGRO}: Echo-Guided Rescue Optimization, version 1.0.0},
+  title        = {{EGRO}: Echo-Guided Rescue Optimization},
   author       = {Vianna, Vinicius S. and Machado, Tiago H.},
   year         = {2026},
   howpublished = {Zenodo},
-  doi          = {10.5281/zenodo.25612068},
-  url          = {https://doi.org/10.5281/zenodo.25612068}
+  doi          = {10.5281/zenodo.25612067},
+  url          = {https://doi.org/10.5281/zenodo.25612067}
 }
 ```
 
-The DOI [10.5281/zenodo.25612067](https://doi.org/10.5281/zenodo.25612067) refers to all versions and leads to the
-latest one.
+This DOI refers to all versions and leads to the latest one. Each version also has its own DOI, listed on that page.
 
 ## License and funding
 

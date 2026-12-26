@@ -7,9 +7,9 @@ abstract: >-
   path of each descent defines the region that a population search, CMA-ES (EGRO-CMA) or particle
   swarm (EGRO-PSO), explores next.
 type: software
-version: 1.0.0
-doi: "10.5281/zenodo.25612068"
-date-released: "2026-12-24"
+version: 1.1.0
+doi: "10.5281/zenodo.25612067"
+date-released: "2026-12-26"
 license: MIT
 repository-code: "https://github.com/viniciuserra/egro-optimization"
 authors:

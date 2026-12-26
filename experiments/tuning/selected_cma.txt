@@ -1,0 +1,2 @@
+sigma_dist beta_r margin T_g T_g_unit T_diag T_inner n_p N_spawn n_s sigma_ref sigma_min
+0.75 0.5 0.25 1000 evals 120 2400 30 40 10 0.30 0.05

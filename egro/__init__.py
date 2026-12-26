@@ -14,7 +14,7 @@ from .optimizer import EGRO, egro_cma, egro_pso, maximize, minimize, penalize
 from .parameters import defaults
 from .results import Cycle, Result
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "minimize", "maximize", "egro_cma", "egro_pso", "EGRO", "penalize", "defaults",

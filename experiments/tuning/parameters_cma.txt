@@ -1,0 +1,16 @@
+# Search space of EGRO-CMA, in the format of irace. Every grid is ordered and contains the starting value.
+# margin:   distance of the threshold above the landing value, alpha_in = 1 - beta_r^2 + margin.
+# T_g_unit: "evals" uses T_g as written; "dim" multiplies it by d/10, that is, T_g/10 evaluations per variable.
+# N_spawn:  1000 means no limit in practice.
+sigma_dist  ""  o  (0.5, 0.75, 1.0, 1.5, 2.0, 3.0)
+beta_r      ""  o  (0.25, 0.4, 0.5, 0.6, 0.75, 0.9)
+margin      ""  o  (0.01, 0.05, 0.10, 0.25, 0.50)
+T_g         ""  o  (100, 250, 500, 1000, 2000, 5000)
+T_g_unit    ""  c  (evals, dim)
+T_diag      ""  o  (30, 60, 120, 180)
+T_inner     ""  o  (200, 300, 600, 1200, 2400)
+n_p         ""  o  (10, 15, 20, 30, 50)
+N_spawn     ""  o  (5, 10, 20, 40, 80, 1000)
+n_s         ""  o  (1, 3, 5, 10, 20)
+sigma_ref   ""  o  (0.10, 0.15, 0.20, 0.30, 0.45)
+sigma_min   ""  o  (0.002, 0.005, 0.01, 0.02, 0.05)
