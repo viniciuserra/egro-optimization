@@ -226,6 +226,21 @@ def restarts(runs, others):
     return {title: (header, rows), **with_others(runs, others, ("IPOP-CMA-ES",), "Mean rank with IPOP-CMA-ES")[0]}
 
 
+def searches(descents, others):
+    """The two searches of EGRO-CMA without the method: each one alone, restarted from random points until the budget is spent."""
+    if descents is None:
+        return {}
+    first, second = "CMA-ES multistart", "L-BFGS-B multistart"
+    both, rows = pd.concat([descents, others], ignore_index=True), []
+    for dim in sorted(set(descents.dim) & set(others.dim)):
+        frame = both[(both.dim == dim) & both.algorithm.isin([first, second])]
+        errors = mean_errors(frame, (first, second))
+        rows.append([str(dim), count(errors[first], errors[second]), p_value(signed_rank(errors[first], errors[second])[0]),
+                     tests_by_function(frame, first, second)])
+    return {f"{first} against {second}": (["Dimension", "Functions with lower/equal/higher mean error", "p-value of the signed-rank test",
+                                           "Functions significantly better/not different/worse"], rows)}
+
+
 def gradients(runs, exact):
     rows = []
     for function in (1, 3):
@@ -430,7 +445,8 @@ def build_tables(folder=None):
     tables.update(instantiations(runs))
     for name, build in (("published_errors.csv", published), ("cuckoo_runs.csv", cuckoo), ("exact_gradient_runs.csv", gradients),
                         ("descents_runs.csv", lambda r, d: with_others(r, d, ("L-BFGS-B multistart",), "Mean rank with L-BFGS-B alone")[0]),
-                        ("restarts_runs.csv", restarts), ("sensitivity_runs.csv", sensitivity)):
+                        ("restarts_runs.csv", lambda r, o: {**restarts(r, o), **searches(read("descents_runs.csv", folder), o)}),
+                        ("sensitivity_runs.csv", sensitivity)):
         frame = read(name, folder)
         if frame is not None:
             tables.update(build(runs, frame))
