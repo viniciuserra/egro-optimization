@@ -233,6 +233,10 @@ The experiments show where the method works and where it does not:
   and EGRO-CMA was not better than CMA-ES. A larger `T_g` reduced the difference in the larger cluster.
 - A penalty with a kink stops the descents at the constraints. CMA-ES and L-SHADE found lighter designs than EGRO-CMA in
   the ten-bar truss.
+- A descent of L-BFGS-B can end in a failed line search. SciPy then reports the last accepted point together with the
+  function value of the last trial point. The landing point takes this pair as returned, so its value can differ from
+  that of its position. In a control with the value of the position, the conclusions of the experiments did not change
+  (see [`experiments/README.md`](experiments/README.md)).
 - The variables are continuous and need finite bounds, because the region of the echo is a fraction of their width. An
   integer variable can be rounded inside the function.
 - Finite differences cost $d + 1$ evaluations per gradient in $d$ variables. In problems with many variables, a gradient

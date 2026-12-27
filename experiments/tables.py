@@ -95,12 +95,23 @@ def rank_sum(first, second):
     return float(stats.mannwhitneyu(first, second, alternative="two-sided").pvalue)
 
 
+def direction(first, second):
+    """U statistic of the first set of runs minus half of the number of pairs. It is negative when the first set tends to be lower."""
+    if np.array_equal(first, second) or len(set(first) | set(second)) == 1:
+        return 0.0
+    return float(stats.mannwhitneyu(first, second, alternative="two-sided").statistic) - len(first) * len(second) / 2.0
+
+
 def tests_by_function(frame, first, second):
-    """Functions on which the first algorithm is significantly better, not different, and worse (rank-sum test, Holm)."""
+    """Functions on which the first algorithm is significantly better, not different, and worse (rank-sum test, Holm).
+
+    The rank sums, which are the statistic of the test, tell which algorithm a significant difference favors. The
+    medians do not decide it, because they can be equal when the test finds a difference: on F9 with 10 variables,
+    EGRO-CMA solves the 51 runs and CMA-ES 29 of them, and both medians are zero."""
     groups = {key: values(group) for key, group in frame[frame.algorithm.isin([first, second])].groupby(["function", "algorithm"])}
     functions = sorted({function for function, _ in groups})
     p = holm([rank_sum(groups[f, first], groups[f, second]) for f in functions])
-    difference = np.array([np.median(groups[f, first]) - np.median(groups[f, second]) for f in functions])
+    difference = np.array([direction(groups[f, first], groups[f, second]) for f in functions])
     better, worse = int(((p < 0.05) & (difference < 0)).sum()), int(((p < 0.05) & (difference > 0)).sum())
     return f"{better}/{len(p) - better - worse}/{worse}"
 
@@ -437,6 +448,109 @@ def _tests(runs):
     return [("lower, " if runs["EGRO-CMA"].mean() < runs[a].mean() else "higher, ") + p_value(q) for a, q in zip(RIVALS, p)]
 
 
+# -------------------------------------------------------------------------------------- complementary results --
+def isolated_descents(frame):
+    """Descents of L-BFGS-B alone from uniform random points, by the cap on the evaluations of a descent.
+
+    The share of the decrease compares each descent with the one that starts at the same point under the largest cap.
+    The values are those of the returned positions."""
+    rows, largest = [], frame.cap.max()
+    for problem, label in {**PROBLEM_NAMES, "truss": "Ten-bar truss"}.items():
+        part = frame[frame.problem == problem].set_index("seed")
+        full = part[part.cap == largest]
+        total = full.start_value - full.value_at_position
+        for cap, group in part.groupby("cap"):
+            ends = group.end.value_counts()
+            share = ((group.start_value - group.value_at_position) / total)[total > 0]
+            apart = int(((group.value - group.value_at_position).abs() > 0.01).sum())
+            rows.append([label, f"{cap:,}", *(str(ends.get(end, 0)) for end in ("converged", "cap", "line search")),
+                         f"{group.evals.median():,.0f}", f"{group.value_at_position.median():.5g}", f"{100 * share.median():.0f}", str(apart)])
+    return {"Descents of L-BFGS-B alone from 120 uniform random points, by the cap on the evaluations of a descent": (
+        ["Problem", "Cap", "Converged", "Stopped at the cap", "Ended by the line search", "Median of the evaluations", "Median value",
+         "Median share of the decrease (%)", "Descents with the value returned by SciPy more than 0.01 away from that of the position"], rows)}
+
+
+def longer_descents(real, frame):
+    """EGRO-CMA on the two clusters with a larger cap on the descent, against its runs with the selected cap and the same seeds."""
+    rows = []
+    for (problem, cap), group in frame.groupby(["problem", "T_g"]):
+        longer = group.sort_values("run").value.to_numpy()
+        selected = real[(real.problem == problem) & (real.algorithm == group.algorithm.iloc[0])].sort_values("run").value.to_numpy()
+        rows.append([PROBLEM_NAMES[problem], f"{cap:,}", f"{selected.mean():.1f}", f"{longer.mean():.1f}", count(longer, selected),
+                     p_value(signed_rank(longer, selected)[0])])
+    return {"EGRO-CMA on the Lennard-Jones clusters with a larger cap on the descent: means, pairs of runs with a lower/equal/higher value "
+            "than with the selected cap, and p-value of the signed-rank test": (
+                ["Problem", "Cap", "Mean with the selected cap", "Mean with this cap", "Pairs of runs", "p-value"], rows)}
+
+
+def published_lshade(runs, frame):
+    """Our runs of L-SHADE against the mean and the deviation that Fu et al. (2025) print for it, by the test of Welch.
+
+    Both samples have 51 runs. The published values are rounded, so the test is approximate."""
+    rows = []
+    for dim in sorted(set(runs.dim) & set(frame.dim)):
+        theirs, signs = frame[frame.dim == dim].set_index("function"), []
+        for function, group in runs[(runs.dim == dim) & (runs.algorithm == "L-SHADE")].groupby("function"):
+            errors = values(group)
+            mean, deviation, n = float(errors.mean()), float(errors.std(ddof=1)), len(errors)
+            other, spread = float(theirs.mean_error[function]), float(theirs.deviation[function])
+            other = 0.0 if abs(other) < ZERO else other
+            if deviation == 0 and spread == 0:
+                p = 1.0 if mean == other else 0.0
+            else:
+                p = float(stats.ttest_ind_from_stats(mean, deviation, n, other, spread, n, equal_var=False).pvalue)
+            signs.append(0 if p >= 0.05 else -1 if mean < other else 1)
+        rows.append([str(dim), str(signs.count(-1)), str(signs.count(0)), str(signs.count(1))])
+    return {"Our runs of L-SHADE against the mean and the deviation printed by Fu et al. (2025): functions by the test of Welch at 5%": (
+        ["Dimension", "Our mean significantly lower", "No difference", "Our mean significantly higher"], rows)}
+
+
+def radar_matlab(frame):
+    """Radar problem on the function that the MATLAB code of the organizers evaluates, which never returns less than 0.5."""
+    runs = {a: g.sort_values("run").value.to_numpy() for a, g in frame.groupby("algorithm", sort=False)}
+    families, tests = {"EGRO-CMA": [*RIVALS, "IPOP-CMA-ES"], "EGRO-PSO": ["PSO", "PSO multistart", "PSO multistart (1e-6)"]}, {}
+    for method, others in families.items():
+        for other, p in zip(others, holm([rank_sum(runs[method], runs[other]) for other in others])):
+            tests[other, method] = ("lower, " if runs[method].mean() < runs[other].mean() else "higher, ") + p_value(p)
+    rows = [[a, f"{v.mean():.4f} ({v.std():.2g})", str(int((v <= 0.5 + 1e-12).sum())), *(tests.get((a, method), "-") for method in families)]
+            for a, v in runs.items()]
+    return {"Radar polyphase design on the function of the MATLAB code of the organizers: mean (standard deviation), runs at the floor of "
+            "0.5, and each instantiation against the algorithm of the row (sign of the difference between the means, and p-value of the "
+            "rank-sum test with the adjustment of Holm)": (["Algorithm", "Final value", "Runs at the floor", *families], rows)}
+
+
+def landing_value(runs, control):
+    """Control of the landing value against the runs of the paper: the landing point carries the value of its own position."""
+    rows = []
+    for dim in sorted(control.dim.unique()):
+        for method in experiments.EGRO:
+            new = control[(control.dim == dim) & (control.algorithm == method)]
+            old = runs[(runs.dim == dim) & (runs.algorithm == method)]
+            errors = mean_errors(pd.concat([old.assign(algorithm="paper"), new.assign(algorithm="control")], ignore_index=True), ("control", "paper"))
+            pairs = old.merge(new, on=["function", "run"], suffixes=("", "_control"))
+            changed = int((np.where(pairs.error.abs() < ZERO, 0.0, pairs.error) != np.where(pairs.error_control.abs() < ZERO, 0.0, pairs.error_control)).sum())
+            rows.append([method, str(dim), f"{new.descents.sum():,}", f"{100 * new.differing.sum() / new.descents.sum():.1f}", f"{changed} of {len(pairs)}",
+                         count(errors["control"], errors["paper"]), p_value(signed_rank(errors["control"], errors["paper"])[0])])
+    return {"Control that gives the landing point the value of its own position, against the runs of the paper: descents, descents "
+            "in which the value returned by SciPy differs from that of the position by more than 1e-9 in relative terms, runs whose final "
+            "error changes, functions with lower/equal/higher mean error in the control, and p-value of the signed-rank test": (
+                ["Method", "Dimension", "Descents", "Differing (%)", "Runs that change", "Functions", "p-value"], rows)}
+
+
+def landing_value_real_world(real, truss, control):
+    """The same control in the real-world problems."""
+    columns = ["problem", "algorithm", "run", "value"]
+    paper = pd.concat([real[columns], truss.assign(problem="truss", value=truss.weight_10000)[columns]], ignore_index=True)
+    pairs = control.merge(paper, on=columns[:3], suffixes=("_control", ""))
+    names = {**PROBLEM_NAMES, "truss": "Ten-bar truss (lb)"}
+    rows = [[names[problem], method, f"{int(group.descents.sum()):,}", str(int(group.differing.sum())),
+             f"{int((group.value != group.value_control).sum())} of {len(group)}", f"{group.value.mean():.6g}", f"{group.value_control.mean():.6g}"]
+            for (problem, method), group in pairs.groupby(["problem", "algorithm"], sort=False)]
+    return {"The same control in the real-world problems: descents, descents with a differing value, runs whose final value changes, and "
+            "means of the final value": (
+                ["Problem", "Method", "Descents", "Differing", "Runs that change", "Mean in the paper", "Mean in the control"], rows)}
+
+
 # ---------------------------------------------------------------------------------------------------- output --
 def build_tables(folder=None):
     """Return ``{title: (header, rows)}`` with the result tables of the paper."""
@@ -453,7 +567,15 @@ def build_tables(folder=None):
     frame = read("attribution_runs.csv", folder)
     if frame is not None:
         tables.update(attribution(frame))
-    tables.update(real_world(read("real_world_runs.csv", folder), read("truss_runs.csv", folder)))
+    real, truss = read("real_world_runs.csv", folder), read("truss_runs.csv", folder)
+    tables.update(real_world(real, truss))
+    for name, build in (("isolated_descents.csv", isolated_descents), ("lennard_jones_cap_runs.csv", lambda frame: longer_descents(real, frame)),
+                        ("radar_matlab_runs.csv", radar_matlab), ("published_lshade.csv", lambda frame: published_lshade(runs, frame)),
+                        ("landing_value_runs.csv", lambda frame: landing_value(runs, frame)),
+                        ("landing_value_real_world.csv", lambda frame: landing_value_real_world(real, truss, frame))):
+        frame = read(name, folder)
+        if frame is not None:
+            tables.update(build(frame))
     return tables
 
 

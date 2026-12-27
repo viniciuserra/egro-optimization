@@ -66,6 +66,29 @@ the number of the run (`run`). The other columns are:
 | `truss_runs.csv` | `weight_200` to `weight_10000`: best feasible weight, in lb, after each number of evaluations. `violation`: largest normalized constraint of the final design. `area_1` to `area_10`: cross-section areas of this design, in square inches. |
 | `published_errors.csv` | Mean errors printed in the articles of two other hybrid methods, and the number of digits printed. |
 
+The files `sensitivity_runs.csv`, `attribution_runs.csv`, `real_world_runs.csv`, and `truss_runs.csv` do not have the number of
+evaluations of a run. EGRO spends the whole budget in every run. For CMA-ES, DE, PSO, GWO, and WOA on the four problems of
+the CEC 2011 suite, this number was not stored.
+
+The paper also reports complementary runs, which `run.py` does not repeat:
+
+| File | Content |
+|---|---|
+| `isolated_descents.csv` | Descents of L-BFGS-B alone from 120 uniform random points of each real-world problem, for each cap on the evaluations of a descent (`cap`). `start_value`: value at the starting point. `value`: value that SciPy returns. `value_at_position`: value of the returned position. `evals` and `iterations`: evaluations and iterations used. `status`: status code that SciPy returns. `end`: what ended the descent, by the message that SciPy returns: `converged` when it starts with CONVERGENCE, `cap` with STOP: TOTAL NO. OF F,G EVALUATIONS, and `line search` with ABNORMAL. In 29 descents the line search fails after the cap is passed: their status is 1, the same as for `cap`, and their message is ABNORMAL. |
+| `lennard_jones_cap_runs.csv` | EGRO-CMA on the two Lennard-Jones clusters with `T_g` = 5,000 and the seeds of `real_world_runs.csv`. |
+| `radar_matlab_runs.csv` | The radar problem on the function of the MATLAB code of the organizers, with the same seeds. `starts`: number of runs of the population search, in the versions with restarts. |
+| `published_lshade.csv` | Mean error and standard deviation that Fu et al. (2025) print for L-SHADE. |
+| `landing_value_runs.csv`, `landing_value_real_world.csv` | Control of the landing value: runs of EGRO-CMA and EGRO-PSO whose landing points carry the function value of their own positions, with the seeds of `cec2017_runs.csv` and of the real-world files. `descents`: number of descents of the run. `differing`: number of descents whose value from SciPy is more than 1e-9 away, in relative terms, from the value of the position. |
+
+The radar objective of the library follows the equations of the report of the CEC 2011 suite. Its maximum runs over 2m
+terms: the m autocorrelation sums and the same sums with the opposite sign. The MATLAB code of the organizers takes the
+maximum over the m sums alone and never returns less than 0.5, so it is another function.
+
+A descent of L-BFGS-B can end in a failed line search. SciPy then reports the last accepted point together with the
+function value of the last trial point, which is another point. The runs of the paper and the library take this pair as
+returned, so a landing point can enter its group with a value that is not that of its position. The control repeats the
+runs with the value of the position, which the descent has already computed.
+
 ## Commands
 
 Run from the root of the repository, after `pip install -e .` and `pip install -r requirements.txt`:
@@ -84,9 +107,15 @@ python experiments/summarize.py                                             # ne
 python experiments/tables.py                                                # statistics of the stored runs, in TABLES.md
 ```
 
-The CEC 2017 functions need a C++ compiler (`g++` or `clang++`), and the BBOB functions need the package `ioh`
-(`pip install ioh`). Each worker is a separate process with one thread. Runs that are already stored are skipped, so an
-interrupted experiment continues with the same command.
+The CEC 2017 functions need a C++ compiler, and the BBOB functions need the package `ioh` (`pip install ioh`). Each worker
+is a separate process with one thread. Runs that are already stored are skipped, so an interrupted experiment continues
+with the same command.
+
+The compiler is the one in the environment variable `CXX`, or `g++`, or `clang++`. The runs of the paper used `g++` 13.2.0
+of MinGW-w64 on Windows, in the 64-bit version with the UCRT runtime. If the link step fails on Windows, the `g++` found
+first in the `PATH` is probably incomplete or mixed with another installation. In that case, set `CXX` to the full path of
+the `g++` of a complete MinGW-w64 installation and run `python experiments/cec2017.py`. This command builds the code and
+checks the value of every function at its optimum.
 
 ## The example runs
 
@@ -108,9 +137,11 @@ The time grows with the number of variables. A run of EGRO-CMA on a CEC 2017 fun
 48 s with 30, and 95 s with 50.
 
 The runs of the paper come from another computer, with the same versions of the packages. The example runs repeat them
-exactly, except for the single descents of L-BFGS-B. For these descents, the files of the paper have the error of the
-point returned by SciPy, and the library gives the error of the best point evaluated, which can be a point of the finite
-differences. The two errors differ by less than 1e-4.
+exactly, except for the single descents of L-BFGS-B. For these descents, the files of the paper have the value that SciPy
+returns, except in 341 runs with 10 variables, which have a lower value recorded at a checkpoint of the protocol. The
+library gives the error of the best point evaluated, which can be a point of the finite differences. In the example runs,
+the two errors differ by less than 1e-4, and the error of the paper is never the lower one. The paper reports no number of
+the single descents.
 
 ## What to expect from a new run
 

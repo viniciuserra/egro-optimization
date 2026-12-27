@@ -48,7 +48,7 @@ INTRODUCTION = (
 def read(path):
     """File of runs. The values of the parameters in the sensitivity analysis are kept as text."""
     text = {"value": str} if "sensitivity" in os.path.basename(path) else None
-    return pd.read_csv(path, dtype=text, keep_default_na=False)
+    return pd.read_csv(path, dtype=text, keep_default_na=False, float_precision="round_trip")      # a rewritten file keeps every digit
 
 
 def changed_parameter(row):

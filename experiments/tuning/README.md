@@ -13,8 +13,9 @@ The steps and the decision rule below were written before the first run.
 A run has 10,000 evaluations per variable, and its cost is the final error, with 1e-8 as the smallest value. The three
 steps use different instances of the functions. An instance is a version of a function with its own shift and rotation.
 
-1. **Races:** two independent races of irace for each instantiation, with 5,000 runs each, on functions of 10 and 30
-   variables. Each race starts from the values used during the development of the method (`start_*.txt`).
+1. **Races:** two independent races of irace for each instantiation, each with a budget of 5,000 runs, on functions of
+   10 and 30 variables. The races used 4,970 to 5,000 of these runs. Each race starts from the values used during the
+   development of the method (`start_*.txt`).
 2. **Selection:** each race returns its three best configurations. They run together with the starting values on instances
    that were not used before, ten per function, with 10 and 30 variables. The score of a configuration in a function is the
    mean of log10 of the error. Among the tuned configurations, the one with the lowest mean rank goes to the next step.
@@ -64,6 +65,7 @@ with 10 and 30 variables.
 | `tune.py` | The three steps and the decision rule. |
 | `results/configurations.csv` | The configurations of the second step. |
 | `results/tests.csv` | Every run of the second and third steps. |
+| `results/races.csv` | Every run of the four races, with the values of the configuration evaluated. |
 
 The value `dim` of the parameter `T_g_unit` makes the limit of a descent proportional to the number of variables: the
 number of evaluations is `T_g` times the number of variables, divided by 10.
